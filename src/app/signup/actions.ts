@@ -14,12 +14,24 @@ export async function signup(formData: FormData) {
     typeof password !== "string" ||
     typeof displayName !== "string"
   ) {
-    redirect("/signup?error=Invalid form submission");
+    return redirect("/signup?error=Invalid form submission");
   }
 
   const supabase = await createClient();
+
+  // `origin` (the Origin header) is unreliable on same-origin Server
+  // Action requests behind Vercel's edge network — it's frequently
+  // absent, which previously produced an invalid "null/auth/callback"
+  // redirect URL. Derive the origin from the Host header instead, which
+  // is always present, with an explicit site URL env var taking
+  // priority when set (recommended for custom domains/previews).
   const headersList = await headers();
-  const origin = headersList.get("origin");
+  const host = headersList.get("host");
+  const protocol = host?.startsWith("localhost") ? "http" : "https";
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    headersList.get("origin") ??
+    (host ? `${protocol}://${host}` : null);
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -31,13 +43,13 @@ export async function signup(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+    return redirect(`/signup?error=${encodeURIComponent(error.message)}`);
   }
 
   // If email confirmation is disabled on the project, Supabase returns a
   // session immediately and the user is already signed in.
   if (data.session) {
-    redirect("/dashboard");
+    return redirect("/dashboard");
   }
 
   redirect(

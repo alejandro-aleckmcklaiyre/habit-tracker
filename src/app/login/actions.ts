@@ -8,7 +8,7 @@ export async function login(formData: FormData) {
   const password = formData.get("password");
 
   if (typeof email !== "string" || typeof password !== "string") {
-    redirect("/login?error=Invalid form submission");
+    return redirect("/login?error=Invalid form submission");
   }
 
   const supabase = await createClient();
@@ -18,7 +18,7 @@ export async function login(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    return redirect(`/login?error=${encodeURIComponent(error.message)}`);
   }
 
   redirect("/dashboard");
