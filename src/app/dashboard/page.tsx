@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Flame, Plus, SignOut } from "@phosphor-icons/react/dist/ssr";
+import { Flame, Plus } from "@phosphor-icons/react/dist/ssr";
 import { HabitFormDialog } from "@/components/HabitFormDialog";
 import { HabitCard } from "@/components/HabitCard";
 import { OverallHeatmap, type OverallHeatmapEntry } from "@/components/OverallHeatmap";
@@ -16,10 +15,11 @@ function toISODate(d: Date): string {
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  // Auth is already enforced by the shared dashboard layout, but we
+  // still need the user id here to scope the habits query.
   const { data: { user } } = await supabase.auth.getUser();
-
   if (!user) {
-    redirect("/login");
+    return null;
   }
 
   const { data: habitRows } = await supabase
@@ -106,24 +106,7 @@ export default async function DashboardPage() {
       : 0;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
-        <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-          <Flame weight="fill" size={18} className="text-accent" />
-          Streakful
-        </div>
-        <form action="/logout" method="post">
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-900/15 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-900/5 dark:border-white/15 dark:hover:bg-white/5"
-          >
-            <SignOut size={16} />
-            Log out
-          </button>
-        </form>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-10">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-10">
         <GhostMascot averageLevel={averageLevel} zeroDaysInWindow={zeroDaysInWindow} />
 
         <div className="flex flex-col items-center gap-3">
@@ -176,7 +159,6 @@ export default async function DashboardPage() {
             ))}
           </div>
         )}
-      </main>
-    </div>
+    </main>
   );
 }
