@@ -44,8 +44,23 @@ body {
   animation: ghost-bob 3s ease-in-out infinite;
 }
 
+@keyframes ghost-bob-awake {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-12px) scale(1.05);
+  }
+}
+
+.ghost-mascot-awake {
+  animation: ghost-bob-awake 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ghost-mascot {
+  .ghost-mascot,
+  .ghost-mascot-awake {
     animation: none;
   }
 }
