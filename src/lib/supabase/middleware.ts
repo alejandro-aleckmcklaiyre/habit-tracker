@@ -37,8 +37,11 @@ export async function updateSession(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   // Add routes that should be protected here. Unauthenticated users
-  // hitting these routes are redirected to /login.
-  const protectedPaths = ["/dashboard"];
+  // hitting these routes are redirected to /login. /reset-password
+  // requires a session too — it's reached via the temporary recovery
+  // session established by /auth/callback after the user clicks their
+  // reset-password email link.
+  const protectedPaths = ["/dashboard", "/reset-password"];
   const isProtectedPath = protectedPaths.some((path) =>
     request.nextUrl.pathname.startsWith(path),
   );
