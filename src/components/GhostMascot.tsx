@@ -5,26 +5,44 @@ export interface GhostMascotProps {
   averageLevel: number;
   /** Number of the last 7 days that had level 0 (no habits completed). */
   zeroDaysInWindow: number;
+  /**
+   * True if at least one habit has been checked in today. Swaps the
+   * idle sleepy bob for a livelier "awake" animation and slightly
+   * bigger eyes, so the ghost visibly reacts as soon as something's
+   * been logged, rather than only over a multi-day average.
+   */
+  isAwake?: boolean;
 }
 
 /**
  * A small floating ghost mascot. Its opacity and glow respond to recent
  * consistency (averageLevel over the last 7 days): dim and glow-less when
  * neglected, bright and glowing when habits are being kept up. Eyes go
- * sad/closed after 3+ zero-completion days in the last week.
+ * sad/closed after 3+ zero-completion days in the last week. It also
+ * "wakes up" (livelier bob, bigger eyes) on any day something's been
+ * logged, independent of the longer-term average.
  */
-export function GhostMascot({ averageLevel, zeroDaysInWindow }: GhostMascotProps) {
+export function GhostMascot({
+  averageLevel,
+  zeroDaysInWindow,
+  isAwake = false,
+}: GhostMascotProps) {
   const clamped = Math.max(0, Math.min(4, averageLevel));
   const opacity = 0.3 + (clamped / 4) * 0.7; // 30% -> 100%
   const glowBlur = 4 + clamped * 6; // 4px -> 28px
   const glowOpacity = 0.15 + (clamped / 4) * 0.45;
 
   const isSad = zeroDaysInWindow >= 3;
+  const eyeRadius = isAwake ? 4.5 : 3.5;
 
   return (
     <div className="flex items-center justify-center py-6">
       <div
-        className="ghost-mascot relative h-24 w-24"
+        className={
+          isAwake
+            ? "ghost-mascot ghost-mascot-awake relative h-24 w-24"
+            : "ghost-mascot relative h-24 w-24"
+        }
         style={{ opacity }}
       >
         <svg
@@ -102,8 +120,8 @@ export function GhostMascot({ averageLevel, zeroDaysInWindow }: GhostMascotProps
             </>
           ) : (
             <>
-              <circle cx={37} cy={46} r={3.5} fill="#1c1917" />
-              <circle cx={59} cy={46} r={3.5} fill="#1c1917" />
+              <circle cx={37} cy={46} r={eyeRadius} fill="#1c1917" />
+              <circle cx={59} cy={46} r={eyeRadius} fill="#1c1917" />
             </>
           )}
         </svg>
