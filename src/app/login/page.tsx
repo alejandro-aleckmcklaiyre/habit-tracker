@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Flame } from "@/components/icons";
+import { PasswordInput } from "@/components/PasswordInput";
 import { login } from "./actions";
 
 export default async function LoginPage({
@@ -71,13 +72,11 @@ export default async function LoginPage({
                   Forgot your password?
                 </Link>
               </div>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 required
                 autoComplete="current-password"
-                className="rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 focus:border-accent dark:border-white/15"
               />
             </div>
 

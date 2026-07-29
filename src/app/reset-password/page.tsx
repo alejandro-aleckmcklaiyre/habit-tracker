@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Flame } from "@/components/icons";
+import { PasswordInput } from "@/components/PasswordInput";
 import { resetPassword } from "./actions";
 
 export default async function ResetPasswordPage({
@@ -42,14 +43,12 @@ export default async function ResetPasswordPage({
               <label htmlFor="password" className="text-sm font-medium">
                 New password
               </label>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 focus:border-accent dark:border-white/15"
               />
               <span className="text-xs text-zinc-500">
                 At least 8 characters.
@@ -60,14 +59,12 @@ export default async function ResetPasswordPage({
               <label htmlFor="confirmPassword" className="text-sm font-medium">
                 Confirm new password
               </label>
-              <input
+              <PasswordInput
                 id="confirmPassword"
                 name="confirmPassword"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 focus:border-accent dark:border-white/15"
               />
             </div>
 

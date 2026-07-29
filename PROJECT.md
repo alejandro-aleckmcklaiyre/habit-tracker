@@ -7,16 +7,18 @@ generic Next.js boilerplate instructions.
 ## What this is
 
 A habit-tracking web app: users create habits, check in daily, and watch
-streaks build up in a GitHub-style contribution heatmap. Built with
-Next.js (App Router) on the frontend and Supabase (Postgres + Auth) as
-the backend — no localStorage, everything is persisted server-side per
-signed-in user.
+consistency build up in a GitHub-style contribution heatmap, with a
+mascot that reacts to how consistent they've been. Built with Next.js
+(App Router) on the frontend and Supabase (Postgres + Auth) as the
+backend — no localStorage, everything is persisted server-side per
+signed-in user. Deployed on Vercel.
 
 ## Stack
 
 - **Framework:** Next.js 16 (App Router, TypeScript, Tailwind CSS v4)
 - **Backend:** Supabase (Postgres, Auth, Row-Level Security)
 - **Icons:** Phosphor Icons (`@phosphor-icons/react`)
+- **Hosting:** Vercel
 - **Package manager:** npm
 
 ## Project structure
@@ -24,51 +26,58 @@ signed-in user.
 ```
 src/
   app/
-    page.tsx                 Landing page (redirects to /dashboard if logged in)
-    layout.tsx                Root layout, fonts, metadata
-    globals.css                Design tokens (accent color, dark mode), ghost bob animation
+    page.tsx                    Landing page (redirects to /dashboard if logged in)
+    layout.tsx                  Root layout, fonts, metadata
+    globals.css                 Design tokens (accent color, dark mode), ghost bob animation
     login/
-      page.tsx, actions.ts     Email/password login
+      page.tsx, actions.ts       Email/password login, "Forgot your password?" link
     signup/
-      page.tsx, actions.ts     Email/password signup
+      page.tsx, actions.ts       Email/password signup
+    forgot-password/
+      page.tsx, actions.ts       Request a password reset email
+    reset-password/
+      page.tsx, actions.ts       Set a new password (reached via emailed link)
     logout/
-      route.ts                 POST route, signs out
+      route.ts                   POST route, signs out
     auth/callback/
-      route.ts                 Exchanges Supabase auth code for a session
-                                (used for email confirmation links)
+      route.ts                   Exchanges Supabase auth code for a session
+                                  (used for email confirmation AND password
+                                  reset links; supports a `next` redirect param)
     dashboard/
-      page.tsx                  Main app screen: ghost mascot, overall heatmap,
-                                 habit list
-      actions.ts                 Server actions: createHabit, updateHabit,
-                                 deleteHabit, completeHabitToday
+      page.tsx                    Main app screen: ghost mascot, overall heatmap,
+                                   habit list
+      actions.ts                   Server actions: createHabit, updateHabit,
+                                   deleteHabit, completeHabitToday
   components/
-    HabitCard.tsx               Per-habit card: icon, name, category, streak, mark-done
-    HabitFormDialog.tsx         Shared add/edit habit modal (name, icon picker,
-                                category, target per day)
-    ConfirmDialog.tsx            Generic confirm-before-delete modal
-    OverallHeatmap.tsx           Aggregated GitHub-style heatmap (all habits combined)
-    GhostMascot.tsx              Animated SVG mascot reacting to recent consistency
-    icons.tsx                    Central icon re-exports (Phosphor, one stroke weight)
+    HabitCard.tsx                 Per-habit card: icon, name, category, streak, mark-done
+    HabitFormDialog.tsx           Shared add/edit habit modal (name, icon picker,
+                                  category, target per day)
+    ConfirmDialog.tsx              Generic confirm-before-delete modal
+    OverallHeatmap.tsx             Aggregated GitHub-style heatmap (all habits combined)
+    GhostMascot.tsx                Animated SVG mascot reacting to recent consistency
+    icons.tsx                      Central icon re-exports (Phosphor, one stroke weight)
   lib/
     supabase/
-      client.ts                 Browser Supabase client
-      server.ts                 Server Component / Server Action Supabase client
-      middleware.ts              Session refresh logic (used by proxy.ts)
-      database.types.ts          Generated TS types from the live Supabase schema
+      client.ts                   Browser Supabase client
+      server.ts                   Server Component / Server Action Supabase client
+      middleware.ts                Session refresh + route protection logic
+                                   (used by proxy.ts)
+      database.types.ts            Generated TS types from the live Supabase schema
     habits/
-      types.ts                   Habit, Entry, HabitCategory, HABIT_ICONS, etc.
-      level.ts                    getLevelFromCount, getOverallLevel, LEVEL_COLORS
-      streak.ts                   getCurrentStreak
-  proxy.ts                       Next.js 16 proxy (formerly middleware.ts) —
-                                  refreshes Supabase session, protects /dashboard
+      types.ts                     Habit, Entry, HabitCategory, HABIT_ICONS, etc.
+      level.ts                      getLevelFromCount, getOverallLevel, LEVEL_COLORS
+      streak.ts                     getCurrentStreak
+  proxy.ts                         Next.js 16 proxy (formerly middleware.ts) —
+                                    refreshes Supabase session, protects
+                                    /dashboard and /reset-password
 supabase/
   migrations/
-    20260717200558_initial_schema.sql        profiles, habits, checkins,
-                                              partnerships, nudges, notifications
-                                              + RLS policies + auto-profile trigger
-    20260717204945_habit_entries_extension.sql  Adds habits.category,
-                                                 habits.target_per_day,
-                                                 checkins.count
+    20260717200558_initial_schema.sql            profiles, habits, checkins,
+                                                  partnerships, nudges, notifications
+                                                  + RLS policies + auto-profile trigger
+    20260717204945_habit_entries_extension.sql   Adds habits.category,
+                                                  habits.target_per_day,
+                                                  checkins.count
 ```
 
 ## Data model (as currently implemented)
@@ -95,26 +104,86 @@ habits completed that day (`getOverallLevel`).
 
 ## Auth
 
-Email/password only (Google OAuth was removed — not a current priority).
+Email/password only (Google OAuth was intentionally removed early on —
+not a current priority).
 
-- `/signup`, `/login` — Server Actions call `supabase.auth.signUp` /
-  `signInWithPassword`
+- `/signup` — `supabase.auth.signUp()`, triggers a confirmation email
+- `/login` — `supabase.auth.signInWithPassword()`, has a "Forgot your
+  password?" link
+- `/forgot-password` — `supabase.auth.resetPasswordForEmail()`. Shows
+  the same success message whether or not the email is registered, to
+  avoid account enumeration
+- `/reset-password` — `supabase.auth.updateUser({ password })`, requires
+  an active (recovery) session; signs that session out and redirects to
+  `/login` with a success message on completion
 - `/logout` — POST route, `supabase.auth.signOut()`
-- `/auth/callback` — handles email confirmation link redirects
-- `src/proxy.ts` — Next.js 16's replacement for `middleware.ts`. Refreshes
-  the session cookie on every request and redirects unauthenticated users
-  away from `/dashboard`
+- `/auth/callback` — shared route handler that exchanges a Supabase auth
+  `code` for a session via `exchangeCodeForSession`. Used by **both**
+  email confirmation links and password-reset links; accepts a `next`
+  query param to control the post-exchange redirect (defaults to
+  `/dashboard`, password reset passes `next=/reset-password`)
+- `src/proxy.ts` (+ `src/lib/supabase/middleware.ts`) — Next.js 16's
+  replacement for `middleware.ts`. Refreshes the session cookie on every
+  request and redirects unauthenticated users away from `/dashboard` and
+  `/reset-password`
 
-## Latest update: dashboard layout refactor
+### Origin handling for email redirect links
 
-Most recent change reworked the dashboard from "one heatmap per habit
-card" to a single aggregated view:
+Both `signup/actions.ts` and `forgot-password/actions.ts` build the
+`emailRedirectTo` / `redirectTo` URL from the request's `Host` header
+(with `NEXT_PUBLIC_SITE_URL` taking priority if set), **not** the
+`Origin` header. Origin is unreliable on same-origin Server Action
+requests behind Vercel's edge network and was previously producing a
+literal `"null/auth/callback"` redirect URL — this was a confirmed bug,
+now fixed in both actions.
 
-1. **Removed** the per-habit heatmap from `HabitCard` — cards now only
-   show icon, name, category, current streak (flame icon + day count),
-   and a "Mark done" button.
-2. **Added `OverallHeatmap`** — one heatmap for the whole dashboard,
-   placed above the habit list. Each cell's level comes from
+### Known environment-specific config (Supabase dashboard, not code)
+
+These live outside the codebase and have caused real incidents (see
+"Recent fixes" below) — check them if any auth email link misbehaves:
+
+- **Authentication → URL Configuration → Site URL** must be the
+  production Vercel URL, not `localhost`. Supabase falls back to this
+  value whenever a requested redirect isn't on the allow-list below.
+- **Authentication → URL Configuration → Redirect URLs** must include
+  `https://<your-vercel-domain>/auth/callback` (add a wildcard like
+  `https://*.vercel.app/auth/callback` if preview deployments should
+  work too).
+- **Vercel → Environment Variables** must have
+  `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  set for Production (and Preview, if used) — `.env.local` is never
+  deployed.
+- Optional: setting `NEXT_PUBLIC_SITE_URL` in Vercel's env vars makes
+  the redirect origin fully deterministic regardless of headers.
+
+## Recent fixes (auth flow)
+
+- **`emailRedirectTo` built from `Origin` header** → produced
+  `"null/auth/callback"` on Vercel. Fixed by deriving origin from `Host`
+  header instead, in both `signup/actions.ts` and
+  `forgot-password/actions.ts`.
+- **Missing `return` before `redirect()` calls** in `login/actions.ts`
+  and `signup/actions.ts` early-exit branches — latent correctness bug,
+  closed while fixing the above.
+- **Password reset email linked to `localhost`** — root cause was the
+  Supabase dashboard's Site URL still being set to `localhost:3000`
+  from local development; Supabase silently falls back to Site URL when
+  the requested `redirectTo` isn't on the Redirect URLs allow-list.
+  This is a dashboard config issue, not a code issue — see the
+  environment-specific config section above.
+- A stray `git add .` was accidentally pasted at the top of
+  `forgot-password/actions.ts` above the `"use server"` directive,
+  which would have broken compilation. Removed.
+
+## Dashboard layout (current)
+
+The dashboard was refactored from "one heatmap per habit card" to a
+single aggregated view:
+
+1. `HabitCard` shows only icon, name, category, current streak (flame
+   icon + day count), and a "Mark done" button — no per-habit heatmap.
+2. `OverallHeatmap` — one heatmap for the whole dashboard, placed above
+   the habit list. Each cell's level comes from
    `getOverallLevel(completedCount, totalHabits)`:
    - 0 done → level 0
    - <50% of habits → level 1
@@ -122,18 +191,17 @@ card" to a single aggregated view:
    - 75–99% → level 3
    - 100% → level 4
 
-   Same 7×12 grid, 12px cells, GitHub color scale, hover tooltip (now
-   showing "X of Y habits" instead of a single count), Less→More legend.
-3. **Added `GhostMascot`** — a 96×96 inline SVG ghost above the heatmap.
-   No image assets. Its opacity (30–100%) and glow strength scale with
-   the average heatmap level over the last 7 days; its eyes switch from
-   simple dots to a sad/closed expression if 3 or more of the last 7
-   days had zero completions. Floats with a slow CSS bob animation
-   (`@keyframes ghost-bob` in `globals.css`), respecting
-   `prefers-reduced-motion`.
+   7×12 grid, 12px cells, GitHub color scale, hover tooltip showing
+   "X of Y habits", Less→More legend.
+3. `GhostMascot` — a 96×96 inline SVG ghost above the heatmap, no image
+   assets. Opacity (30–100%) and glow strength scale with the average
+   heatmap level over the last 7 days; eyes switch from dots to a
+   sad/closed expression if 3+ of the last 7 days had zero completions.
+   Floats with a slow CSS bob animation (`@keyframes ghost-bob` in
+   `globals.css`), respecting `prefers-reduced-motion`.
 4. Habit CRUD and completion logic (`createHabit`, `updateHabit`,
-   `deleteHabit`, `completeHabitToday`) were **not** touched — only the
-   dashboard's visual composition changed.
+   `deleteHabit`, `completeHabitToday`) are unchanged by any of the
+   above — only the dashboard's visual composition changed.
 
 ## Design system
 
@@ -151,6 +219,8 @@ card" to a single aggregated view:
 - Accountability partners, nudges, and notifications (tables exist,
   no UI)
 - Email reminders (Supabase Edge Function + cron, per PRD section 5.6)
-- Calendar heatmap is aggregate-only now; there's no longer a per-habit
-  historical view (traded off in the latest refactor above)
+- Calendar heatmap is aggregate-only now; there's no per-habit
+  historical view (traded off in the dashboard refactor above)
 - No automated tests yet
+- No rate limiting on `/forgot-password` — relies solely on Supabase's
+  built-in email-sending throttling
